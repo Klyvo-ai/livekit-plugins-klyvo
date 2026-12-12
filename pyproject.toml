@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "livekit-plugins-klyvo"
+dynamic = ["version"]
+description = "Klyvo talking avatar plugin for LiveKit Agents"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10.0"
+authors = [{ name = "Klyvo", email = "wallace@klyvo-ai.com" }]
+keywords = ["voice", "ai", "realtime", "livekit", "agents", "avatar", "talking-avatar", "lip-sync", "klyvo"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Topic :: Multimedia :: Sound/Audio",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3 :: Only",
+]
+dependencies = [
+    "livekit-agents>=1.9.0",
+    "klyvo>=0.1.2",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23"]
+example = ["livekit-agents[google,silero]>=1.9.0", "python-dotenv>=1.0"]
+
+[project.urls]
+Homepage = "https://klyvo-ai.com"
+Documentation = "https://app.klyvo-ai.com/#/docs"
+Source = "https://github.com/Klyvo-ai/livekit-plugins-klyvo"
+Issues = "https://github.com/Klyvo-ai/livekit-plugins-klyvo/issues"
+
+[tool.hatch.version]
+path = "livekit/plugins/klyvo/version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["livekit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/livekit", "/README.md", "/CHANGELOG.md", "/LICENSE"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,101 @@
+# livekit-plugins-klyvo
+
+Give your [LiveKit Agents](https://github.com/livekit/agents) voice agent a face.
+[Klyvo](https://klyvo-ai.com) talking avatars follow the agent's own voice, with lip sync,
+blinking and emotions. Use one of the ready-made avatars or create your own from a single photo.
+
+## How it works
+
+Your agent keeps its own STT, LLM, TTS (or realtime model) and audio track. `AvatarSession` opens a Klyvo session with your API key on
+your server and publishes it in the agent's participant attributes (`klyvo.session`,
+`klyvo.avatar`, `klyvo.api`). Your frontend shows the avatar with the `<klyvo-avatar>`
+element. The session ends when the job shuts down.
+
+## Installation
+
+```bash
+pip install livekit-plugins-klyvo
+```
+
+## Prerequisites
+
+In the [Klyvo dashboard](https://app.klyvo-ai.com) (free plan available), create an API key
+and copy the ID of an avatar.
+
+| Environment variable | Required | |
+|---|---|---|
+| `KLYVO_API_KEY` | yes | Your Klyvo API key (server only, never sent to the frontend) |
+| `KLYVO_AVATAR_ID` | if you don't pass `avatar_id` | A ready-made avatar or one of yours |
+
+## Usage
+
+### Agent
+
+```python
+from livekit.agents import AgentSession
+from livekit.plugins import klyvo
+
+async def entrypoint(ctx):
+    session = AgentSession(...)  # your STT, LLM and TTS, or a realtime model
+
+    avatar = klyvo.AvatarSession(avatar_id="AVATAR_ID")  # reads KLYVO_API_KEY
+    await avatar.start(session, room=ctx.room)
+
+    await session.start(agent=MyAgent(), room=ctx.room)
+```
+
+| Parameter | Default | |
+|---|---|---|
+| `avatar_id` | `KLYVO_AVATAR_ID` | The avatar to show |
+| `api_key` | `KLYVO_API_KEY` | Your Klyvo API key |
+| `max_duration_s` | Klyvo's default (3600) | The conversation ends after this many seconds |
+| `max_idle_s` | Klyvo's default (300) | The conversation ends after this much silence |
+| `mood` | the avatar's mood | `"receptive"`, `"neutral"` or `"irritated"` |
+
+If Klyvo refuses the session (for example, no minutes left on the free plan), `start()`
+raises `klyvo.KlyvoException` with `code`, `status` and `retryable`. Catch it to keep the
+agent talking without the avatar.
+
+### Frontend
+
+Load the Klyvo player, add the `<klyvo-avatar>` element and connect it to the
+`livekit-client` `Room`:
+
+```html
+<script src="https://api.klyvo-ai.com/v1/player/klyvo-avatar.js"></script>
+<script src="https://api.klyvo-ai.com/v1/player/klyvo-connect.js"></script>
+
+<klyvo-avatar id="avatar" style="width: 360px; height: 360px"></klyvo-avatar>
+```
+
+```javascript
+import { Room } from "livekit-client";
+
+const room = new Room();
+const stop = KlyvoConnect.livekit(room, "#avatar"); // reads the agent's attributes
+await room.connect(url, token);
+await room.localParticipant.setMicrophoneEnabled(true);
+```
+
+Keep playing the agent's audio as usual. Call `stop()` and
+`document.querySelector("#avatar").end()` when you leave the room.
+
+## Example
+
+[`examples/agent.py`](examples/agent.py) is an agent with Gemini Live and a Klyvo avatar,
+with a page and a token endpoint served by [`examples/web.py`](examples/web.py):
+
+```bash
+pip install "livekit-plugins-klyvo[example]"
+cp examples/env.example .env   # fill in the keys
+python examples/agent.py dev    # the agent
+python examples/web.py          # the page, at http://localhost:7890
+```
+
+## Compatibility
+
+Tested with LiveKit Agents v1.9.2 (Python 3.12), `livekit-client` 2.x and klyvo 0.1.2.
+
+## License
+
+Apache-2.0. Maintained by [Klyvo](https://klyvo-ai.com).
