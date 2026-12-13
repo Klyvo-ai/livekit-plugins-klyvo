@@ -77,7 +77,8 @@ await room.connect(url, token);
 await room.localParticipant.setMicrophoneEnabled(true);
 ```
 
-Keep playing the agent's audio as usual. Call `stop()` and
+Leave the agent's audio as it is: the avatar plays the voice in sync with its mouth and mutes
+the page's copy (pass `{ play: false }` as a third argument to keep the page playing it). Call `stop()` and
 `document.querySelector("#avatar").end()` when you leave the room.
 
 ## Example
