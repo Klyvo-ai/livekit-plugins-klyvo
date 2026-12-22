@@ -27,8 +27,7 @@ server = AgentServer()
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
-        # Same model as the Pipecat example; without it the plugin falls back to an older,
-        # slower preview model.
+        # Pin the realtime model (set GEMINI_MODEL to change it).
         llm=google.realtime.RealtimeModel(
             model=os.getenv("GEMINI_MODEL", "gemini-3.8-live"),
             voice=os.getenv("GEMINI_VOICE", "Charon"),

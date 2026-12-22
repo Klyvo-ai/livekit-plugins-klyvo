@@ -88,7 +88,7 @@ the page's copy (pass `{ play: false }` as a third argument to keep the page pla
 with a page and a token endpoint served by [`examples/web.py`](examples/web.py):
 
 ```bash
-pip install "livekit-plugins-klyvo[example]"
+pip install livekit-plugins-klyvo "livekit-agents[google]~=1.9" python-dotenv
 cp examples/env.example .env   # fill in the keys
 python examples/agent.py dev    # the agent
 python examples/web.py          # the page, at http://localhost:7890
