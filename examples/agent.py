@@ -27,7 +27,12 @@ server = AgentServer()
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
-        llm=google.realtime.RealtimeModel(voice=os.getenv("GEMINI_VOICE", "Charon")),
+        # Same model as the Pipecat example; without it the plugin falls back to an older,
+        # slower preview model.
+        llm=google.realtime.RealtimeModel(
+            model=os.getenv("GEMINI_MODEL", "gemini-3.8-live"),
+            voice=os.getenv("GEMINI_VOICE", "Charon"),
+        ),
     )
 
     # The Klyvo avatar: opens the session with KLYVO_API_KEY (which stays here) and
