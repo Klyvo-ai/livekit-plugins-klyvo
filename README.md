@@ -87,8 +87,11 @@ the page's copy (pass `{ play: false }` as a third argument to keep the page pla
 
 ## Example
 
-[`examples/agent.py`](examples/agent.py) is an agent with Gemini Live and a Klyvo avatar,
-with a page and a token endpoint served by [`examples/web.py`](examples/web.py):
+A complete agent you can run as is: [`examples/agent.py`](examples/agent.py) talks with
+Gemini Live as Ethan, a ready-made avatar (voice Umbriel), and
+[`examples/web.py`](examples/web.py) serves the page, with the avatar, the conversation as text
+and a microphone button. You need a LiveKit project (or a local `livekit-server --dev`), a
+Google AI Studio key and a Klyvo API key.
 
 ```bash
 pip install livekit-plugins-klyvo "livekit-agents[google]~=1.9" python-dotenv
@@ -96,6 +99,8 @@ cp examples/env.example .env   # fill in the keys
 python examples/agent.py dev    # the agent
 python examples/web.py          # the page, at http://localhost:7890
 ```
+
+To use another avatar, set `KLYVO_AVATAR_ID` (and `GEMINI_VOICE` for its voice).
 
 `examples/web.py` is for local testing only. In production, issue LiveKit tokens from your own
 backend, behind your login.
