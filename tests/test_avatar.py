@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from klyvo import KlyvoError, LimitExceeded, NetworkError
 
@@ -62,7 +64,7 @@ class FakeRoom:
 
 
 def test_plugin_is_registered() -> None:
-    assert klyvo.__version__ == "0.1.1"
+    assert klyvo.__version__ == "0.1.2"
     assert ATTRIBUTES == ("klyvo.session", "klyvo.avatar", "klyvo.api")
 
 
@@ -79,8 +81,11 @@ async def test_start_publishes_session_in_agent_attributes() -> None:
 
 
 class FakeJob:
-    def __init__(self, room: FakeRoom) -> None:
-        self.room, self.connects, self.callbacks = room, 0, []
+    def __init__(self, room: FakeRoom, fake: bool = False) -> None:
+        self.room, self.connects, self.callbacks, self.fake = room, 0, [], fake
+
+    def is_fake_job(self) -> bool:
+        return self.fake
 
     def add_shutdown_callback(self, callback) -> None:
         self.callbacks.append(callback)
@@ -169,7 +174,138 @@ def test_avatar_and_key_from_environment(monkeypatch) -> None:
 def test_missing_avatar_or_key(monkeypatch) -> None:
     monkeypatch.delenv("KLYVO_AVATAR_ID", raising=False)
     monkeypatch.delenv("KLYVO_API_KEY", raising=False)
-    with pytest.raises(KlyvoException):
+    with pytest.raises(KlyvoException) as info:
         AvatarSession(client=FakeKlyvo())
-    with pytest.raises(KlyvoException):
+    assert info.value.code == "missing_avatar_id" and info.value.retryable is False
+    with pytest.raises(KlyvoException) as info:
         AvatarSession(avatar_id="av1")
+    assert info.value.code == "missing_api_key" and info.value.retryable is False
+
+
+class SlowKlyvo(FakeKlyvo):
+    """Answers only after the plugin gave up, like a thread that keeps running."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.release = asyncio.Event()
+
+    async def create_session_async(self, avatar_id: str, **options) -> FakeSession:
+        await self.release.wait()
+        return await super().create_session_async(avatar_id, **options)
+
+
+async def test_slow_klyvo_does_not_hold_the_agent_and_late_session_is_ended(monkeypatch) -> None:
+    monkeypatch.setattr("livekit.plugins.klyvo.avatar._OPEN_TIMEOUT_S", 0.01)
+    room, client = FakeRoom(), SlowKlyvo()
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    with pytest.raises(KlyvoException) as info:
+        await avatar.start(None, room=room)
+    assert info.value.code == "timeout" and info.value.retryable is True
+    assert room.local_participant.attributes == {}
+    client.release.set()
+    for _ in range(20):
+        await asyncio.sleep(0)
+        if client.ended:
+            break
+    await asyncio.sleep(0.05)
+    assert client.ended == ["tok1"]
+
+
+async def test_console_mode_opens_no_session(monkeypatch) -> None:
+    client, room = FakeKlyvo(), FakeRoom(connected=False)
+    job = FakeJob(room, fake=True)
+    monkeypatch.setattr("livekit.plugins.klyvo.avatar.get_job_context", lambda required=True: job)
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    await avatar.start(None, room=room)
+    assert client.created == [] and job.connects == 0 and avatar.session is None
+
+
+async def test_publish_failure_frees_the_session() -> None:
+    client, room = FakeKlyvo(), FakeRoom()
+
+    async def broken(attributes: dict[str, str]) -> None:
+        raise RuntimeError("engine closed")
+
+    room.participant.set_attributes = broken
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    with pytest.raises(KlyvoException) as info:
+        await avatar.start(None, room=room)
+    assert info.value.code == "room_error" and avatar.session is None and client.ended == ["tok1"]
+
+
+async def test_cancelled_start_ends_the_session_that_opens_later() -> None:
+    room, client = FakeRoom(), SlowKlyvo()
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    starting = asyncio.ensure_future(avatar.start(None, room=room))
+    await asyncio.sleep(0.01)
+    starting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await starting
+    client.release.set()
+    await asyncio.sleep(0.01)
+    await avatar.aclose()
+    assert client.ended == ["tok1"] and avatar.session is None
+
+
+async def test_real_room_in_a_fake_job_is_not_console_mode() -> None:
+    from livekit import rtc
+    from livekit.plugins.klyvo.avatar import _console_mode
+
+    job = FakeJob(FakeRoom(), fake=True)
+    assert _console_mode(job, FakeRoom()) is True
+    assert _console_mode(job, rtc.Room()) is False
+    assert _console_mode(FakeJob(FakeRoom()), FakeRoom()) is False
+    assert _console_mode(None, FakeRoom()) is False
+
+
+def test_invalid_key_or_base_url_is_a_klyvo_exception(monkeypatch) -> None:
+    with pytest.raises(KlyvoException) as info:
+        AvatarSession(avatar_id="av1", api_key="kv_te st")
+    assert info.value.code == "invalid_api_key" and info.value.retryable is False
+    monkeypatch.setenv("KLYVO_BASE_URL", "http://api.example")
+    with pytest.raises(KlyvoException) as info:
+        AvatarSession(avatar_id="av1", api_key="kv_test")
+    assert info.value.code == "invalid_base_url" and info.value.retryable is False
+
+
+async def test_shutdown_callback_registered_once(monkeypatch) -> None:
+    room = FakeRoom()
+    job = FakeJob(room)
+    monkeypatch.setattr("livekit.plugins.klyvo.avatar.get_job_context", lambda required=True: job)
+    avatar = AvatarSession(avatar_id="av1", client=FakeKlyvo())
+    await avatar.start(None, room=room)
+    await avatar.aclose()
+    await avatar.start(None, room=room)
+    assert len(job.callbacks) == 1
+
+
+async def test_aclose_waits_for_a_request_still_opening() -> None:
+    room, client = FakeRoom(), SlowKlyvo()
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    starting = asyncio.ensure_future(avatar.start(None, room=room))
+    await asyncio.sleep(0.01)
+    starting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await starting
+    closing = asyncio.ensure_future(avatar.aclose())  # the job shuts down before Klyvo answers
+    await asyncio.sleep(0.01)
+    assert not closing.done()
+    client.release.set()
+    await asyncio.wait_for(closing, 1)
+    assert client.ended == ["tok1"]
+
+
+async def test_connect_that_leaves_the_room_disconnected_opens_no_session(monkeypatch) -> None:
+    room = FakeRoom(connected=False)
+    job = FakeJob(room)
+
+    async def connect_without_connecting() -> None:
+        job.connects += 1
+
+    job.connect = connect_without_connecting
+    monkeypatch.setattr("livekit.plugins.klyvo.avatar.get_job_context", lambda required=True: job)
+    client = FakeKlyvo()
+    with pytest.raises(KlyvoException) as info:
+        await AvatarSession(avatar_id="av1", client=client).start(None, room=room)
+    assert info.value.code == "room_not_connected" and client.created == []
+

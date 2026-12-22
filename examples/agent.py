@@ -37,8 +37,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     # The Klyvo avatar: opens the session with KLYVO_API_KEY (which stays here) and
     # publishes it in this agent's attributes, where the page reads it.
-    avatar = klyvo.AvatarSession()  # KLYVO_AVATAR_ID
     try:
+        avatar = klyvo.AvatarSession()  # KLYVO_AVATAR_ID
         await avatar.start(session, room=ctx.room)
     except klyvo.KlyvoException as error:
         print(f"avatar unavailable ({error.code}); talking without it")

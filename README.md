@@ -52,9 +52,10 @@ async def entrypoint(ctx):
 | `max_idle_s` | Klyvo's default (300) | The conversation ends after this much silence |
 | `mood` | the avatar's mood | `"receptive"`, `"neutral"` or `"irritated"` |
 
-If Klyvo refuses the session (for example, no minutes left on the free plan), `start()`
-raises `klyvo.KlyvoException` with `code`, `status` and `retryable`. Catch it to keep the
-agent talking without the avatar.
+If Klyvo refuses the session (for example, no minutes left on the free plan) or does not
+answer in time (the request gives up within 30 seconds), `start()` raises
+`klyvo.KlyvoException` with `code`, `status` and `retryable`. Catch it to keep the agent
+talking without the avatar. In console mode there is no frontend, so `start()` does nothing.
 
 ### Frontend
 
