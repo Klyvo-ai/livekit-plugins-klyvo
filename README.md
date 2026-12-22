@@ -11,6 +11,8 @@ your server and publishes it in the agent's participant attributes (`klyvo.sessi
 `klyvo.avatar`, `klyvo.api`). Your frontend shows the avatar with the `<klyvo-avatar>`
 element. The session ends when the job shuts down.
 
+Everyone in the room can read the agent's attributes, so any participant can end the avatar session. Use it in rooms with your agent and the people it talks to.
+
 ## Installation
 
 ```bash
@@ -26,6 +28,7 @@ and copy the ID of an avatar.
 |---|---|---|
 | `KLYVO_API_KEY` | yes | Your Klyvo API key (server only, never sent to the frontend) |
 | `KLYVO_AVATAR_ID` | if you don't pass `avatar_id` | A ready-made avatar or one of yours |
+| `KLYVO_BASE_URL` | no | Another Klyvo API address (default `https://api.klyvo-ai.com`) |
 
 ## Usage
 
@@ -93,6 +96,9 @@ cp examples/env.example .env   # fill in the keys
 python examples/agent.py dev    # the agent
 python examples/web.py          # the page, at http://localhost:7890
 ```
+
+`examples/web.py` is for local testing only. In production, issue LiveKit tokens from your own
+backend, behind your login.
 
 ## Compatibility
 

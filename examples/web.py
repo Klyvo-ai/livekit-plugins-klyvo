@@ -92,7 +92,17 @@ PAGE = """<!doctype html>
 </script></body></html>"""
 
 
+LOCAL_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+
+
 class Handler(BaseHTTPRequestHandler):
+    def _local(self) -> bool:
+        # local testing only: refuse requests that name another host (DNS rebinding) or another site
+        if self.headers.get("Host") not in LOCAL_HOSTS:
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or origin.split("://", 1)[-1] in LOCAL_HOSTS
+
     def _send(self, status: int, body: bytes, kind: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", kind)
@@ -102,12 +112,17 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self._local():
+            return self._send(403, b"forbidden", "text/plain")
         if self.path != "/":
             return self._send(404, b"not found", "text/plain")
         page = PAGE.replace("__API__", json.dumps(KLYVO_API)[1:-1])
         self._send(200, page.encode(), "text/html; charset=utf-8")
 
+    # DO NOT DEPLOY: anyone who reaches /token can join a room with your agent
     def do_POST(self) -> None:  # noqa: N802
+        if not self._local():
+            return self._send(403, b"forbidden", "text/plain")
         if self.path != "/token":
             return self._send(404, b"not found", "text/plain")
         room = "klyvo-" + secrets.token_hex(4)

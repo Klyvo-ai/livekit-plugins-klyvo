@@ -28,7 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-asyncio>=0.23"]
-example = ["livekit-agents[google,silero]>=1.9.0", "python-dotenv>=1.0"]
+example = ["livekit-agents[google]>=1.9.0", "python-dotenv>=1.0"]
 
 [project.urls]
 Homepage = "https://klyvo-ai.com"
