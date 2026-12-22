@@ -44,16 +44,25 @@ class FakeParticipant:
 
 
 class FakeRoom:
-    def __init__(self) -> None:
-        self.local_participant = FakeParticipant()
-        self.connected = True
+    """Like rtc.Room: local_participant raises until the room is connected."""
+
+    def __init__(self, connected: bool = True) -> None:
+        self.participant = FakeParticipant()
+        self.connected = connected
+        self.was_connected = connected
+
+    @property
+    def local_participant(self) -> FakeParticipant:
+        if not (self.connected or self.was_connected):
+            raise Exception("cannot access local participant before connecting")
+        return self.participant
 
     def isconnected(self) -> bool:
         return self.connected
 
 
 def test_plugin_is_registered() -> None:
-    assert klyvo.__version__ == "0.1.0"
+    assert klyvo.__version__ == "0.1.1"
     assert ATTRIBUTES == ("klyvo.session", "klyvo.avatar", "klyvo.api")
 
 
@@ -67,6 +76,36 @@ async def test_start_publishes_session_in_agent_attributes() -> None:
     assert client.created == [("av1", {"ttl_s": 600, "max_duration_s": 900, "mood": "neutral"})]
     assert avatar.avatar_identity == "agent-1" and avatar.provider == "klyvo"
     await avatar.wait_for_join()
+
+
+class FakeJob:
+    def __init__(self, room: FakeRoom) -> None:
+        self.room, self.connects, self.callbacks = room, 0, []
+
+    def add_shutdown_callback(self, callback) -> None:
+        self.callbacks.append(callback)
+
+    async def connect(self) -> None:
+        self.connects += 1
+        self.room.connected = self.room.was_connected = True
+
+
+async def test_start_before_the_agent_session_connects_the_room(monkeypatch) -> None:
+    client, room = FakeKlyvo(), FakeRoom(connected=False)
+    job = FakeJob(room)
+    monkeypatch.setattr("livekit.plugins.klyvo.avatar.get_job_context", lambda required=True: job)
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    await avatar.start(None, room=room)
+    assert job.connects == 1 and room.local_participant.attributes["klyvo.session"] == "tok1"
+    assert job.callbacks == [avatar.aclose]
+
+
+async def test_room_not_connected_outside_a_job_opens_no_session() -> None:
+    client, room = FakeKlyvo(), FakeRoom(connected=False)
+    avatar = AvatarSession(avatar_id="av1", client=client)
+    with pytest.raises(KlyvoException) as info:
+        await avatar.start(None, room=room)
+    assert info.value.code == "room_not_connected" and client.created == [] and avatar.avatar_identity == ""
 
 
 async def test_start_twice_reuses_the_session() -> None:

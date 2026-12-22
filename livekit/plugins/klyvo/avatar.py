@@ -103,13 +103,15 @@ class AvatarSession:
     @property
     def avatar_identity(self) -> str:
         """Participant that carries the avatar session (the agent)."""
-        lp = getattr(self._room, "local_participant", None)
-        return getattr(lp, "identity", "") or ""
+        if self._room is None or not self._room.isconnected():
+            return ""
+        return self._room.local_participant.identity or ""
 
     async def start(self, agent_session: AgentSession | None = None, room: rtc.Room | None = None) -> None:
         """Opens the Klyvo session and publishes it in the agent's attributes.
 
-        Call it before or after ``session.start(...)``. Raises ``KlyvoException`` if Klyvo
+        Call it before or after ``session.start(...)``. Inside a job it connects to the room if the
+        agent is not connected yet (call ``ctx.connect(...)`` first to use your own options). Raises ``KlyvoException`` if Klyvo
         refuses the session (for example, no minutes left on the free plan); catch it to keep
         the agent talking without the avatar.
         """
@@ -123,6 +125,12 @@ class AvatarSession:
                 else:
                     logger.debug("AvatarSession started outside a job; call aclose() when the agent stops")
             self._room = room
+            # the attributes need the agent in the room; AgentSession only connects in session.start()
+            if not room.isconnected():
+                job_ctx = get_job_context(required=False)
+                if job_ctx is None or job_ctx.room is not room:
+                    raise KlyvoException("connect to the room before starting the avatar", code="room_not_connected", status=400)
+                await job_ctx.connect()
             if self._session is None:
                 try:
                     self._session = await self._client.create_session_async(self._avatar_id, **self._options)

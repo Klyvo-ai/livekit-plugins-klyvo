@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10.0"
-authors = [{ name = "Klyvo", email = "wallace@klyvo-ai.com" }]
+authors = [{ name = "Klyvo", email = "contact@klyvo-ai.com" }]
 keywords = ["voice", "ai", "realtime", "livekit", "agents", "avatar", "talking-avatar", "lip-sync", "klyvo"]
 classifiers = [
     "Intended Audience :: Developers",
