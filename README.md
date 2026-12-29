@@ -11,7 +11,7 @@ your server and publishes it in the agent's participant attributes (`klyvo.sessi
 `klyvo.avatar`, `klyvo.api`). Your frontend shows the avatar with the `<klyvo-avatar>`
 element. The session ends when the job shuts down.
 
-Everyone in the room can read the agent's attributes, so any participant can end the avatar session. Use it in rooms with your agent and the people it talks to.
+Everyone in the room can read the agent's attributes, so any participant can end the avatar session or make the agent open a new one (up to `max_sessions`). Use it in rooms with your agent and the people it talks to.
 
 ## Installation
 
@@ -51,9 +51,28 @@ async def entrypoint(ctx):
 |---|---|---|
 | `avatar_id` | `KLYVO_AVATAR_ID` | The avatar to show |
 | `api_key` | `KLYVO_API_KEY` | Your Klyvo API key |
-| `max_duration_s` | Klyvo's default (3600) | The conversation ends after this many seconds |
-| `max_idle_s` | Klyvo's default (300) | The conversation ends after this much silence |
+| `max_duration_s` | Klyvo's default (3600) | The avatar session ends after this many seconds |
+| `max_idle_s` | Klyvo's default (300) | The avatar session ends after this much silence |
+| `max_sessions` | 10 | Sessions one agent may open, counting the first. `1` never opens another |
 | `mood` | the avatar's mood | `"receptive"`, `"neutral"` or `"irritated"` |
+
+When a session is over (the page was refreshed, a long silence, or `max_duration_s`), the page asks
+the agent for a new one and the avatar comes back; after a silence, when someone talks again. Each
+new session uses at least one minute of your plan, so `max_sessions` limits them.
+
+By default, `AgentSession` closes when the person leaves the room, and refreshing the page counts as
+leaving: a closed agent gets no new avatar session. To keep the same conversation after a refresh,
+start it with `close_on_disconnect` off:
+
+```python
+from livekit.agents import room_io
+
+await session.start(
+    agent=MyAgent(),
+    room=ctx.room,
+    room_options=room_io.RoomOptions(close_on_disconnect=False),
+)
+```
 
 If Klyvo refuses the session (for example, no minutes left on the free plan) or does not
 answer in time (the request gives up within 30 seconds), `start()` raises
@@ -107,7 +126,7 @@ backend, behind your login.
 
 ## Compatibility
 
-Tested with LiveKit Agents v1.9.2 (Python 3.12), `livekit-client` 2.x and klyvo 0.1.2.
+Tested with LiveKit Agents v1.9.2 (Python 3.12), `livekit-client` 2.x and klyvo 0.1.4.
 
 ## License
 

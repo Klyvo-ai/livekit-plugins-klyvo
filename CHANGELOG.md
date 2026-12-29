@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 (2026-12-29)
+
+- Fix: the avatar did not come back after its session was over (page refresh while the agent stays
+  in the room, a long silence or the maximum duration), although the agent kept talking. The page
+  (`KlyvoConnect.livekit`) now asks for a new session over the RPC method `klyvo.new_session`, and
+  the plugin opens and publishes it. New option `max_sessions` (default 10) limits the sessions one
+  agent opens; `max_sessions=1` never opens another.
+- A closed `AgentSession` gets no new avatar session. To keep the conversation after a page refresh,
+  start it with `room_io.RoomOptions(close_on_disconnect=False)` (see the README).
+
 ## 0.1.2 (2026-12-22)
 
 - Fix: `start()` could hold the agent for about a minute when the Klyvo API was slow. The request to
